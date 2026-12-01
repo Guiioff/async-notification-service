@@ -7,7 +7,6 @@ import br.com.devgui.asyncnotificationservice.api.mapper.NotificationMapper;
 import br.com.devgui.asyncnotificationservice.domain.model.Notification;
 import br.com.devgui.asyncnotificationservice.domain.service.NotificationService;
 import jakarta.validation.Valid;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
