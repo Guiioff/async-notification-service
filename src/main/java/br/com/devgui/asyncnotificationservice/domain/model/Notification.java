@@ -53,6 +53,12 @@ public class Notification {
         this.status = status;
     }
 
+    public Notification(String recipient, String subject, String message) {
+        this.recipient = recipient;
+        this.subject = subject;
+        this.message = message;
+    }
+
     public Notification() {}
 
     public void setStatus(NotificationStatus status) {
