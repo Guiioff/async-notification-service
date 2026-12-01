@@ -8,7 +8,7 @@ import org.springframework.stereotype.Component;
 public class NotificationProducer {
 
     private final String EXCHANGE_NAME = RabbitMQConfig.EXCHANGE_NAME;
-    private final String ROUTING_KEY = RabbitMQConfig.QUEUE_NAME;
+    private final String ROUTING_KEY = RabbitMQConfig.ROUTING_KEY;
 
     private final RabbitTemplate rabbitTemplate;
 
