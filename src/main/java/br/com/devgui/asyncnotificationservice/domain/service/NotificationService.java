@@ -24,11 +24,7 @@ public class NotificationService {
         notification.setStatus(NotificationStatus.PENDING);
         Notification savedNotification = notificationRepository.save(notification);
 
-        NotificationMessage message = new NotificationMessage(
-                savedNotification.getId(),
-                savedNotification.getRecipient(),
-                savedNotification.getSubject(),
-                savedNotification.getMessage());
+        NotificationMessage message = new NotificationMessage(savedNotification.getId());
         notificationProducer.sendNotification(message);
 
         return savedNotification;
