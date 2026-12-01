@@ -12,9 +12,9 @@ import org.springframework.context.annotation.Configuration;
 @Configuration
 public class RabbitMQConfig {
 
-    private static final String EXCHANGE_NAME = "notification_exchange";
-    private static final String QUEUE_NAME = "notification_queue";
-    private static final String ROUTING_KEY = "notification_send";
+    public static final String EXCHANGE_NAME = "notification_exchange";
+    public static final String QUEUE_NAME = "notification_queue";
+    public static final String ROUTING_KEY = "notification_send";
 
     @Bean
     public DirectExchange exchange() {
