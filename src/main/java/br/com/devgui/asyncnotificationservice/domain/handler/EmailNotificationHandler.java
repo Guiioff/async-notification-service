@@ -30,10 +30,10 @@ public class EmailNotificationHandler {
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             this.updateStatus(notification, NotificationStatus.FAILED);
-            logger.error("Interrupted while processing notification: {}", notification.getId(), e);
+            logger.error("Interrupted while processing notification: {}", notification.getId());
         } catch (Exception e) {
             this.updateStatus(notification, NotificationStatus.FAILED);
-            logger.error("FAILED notification with id: {} - {}", notification.getId(), e.getMessage(), e);
+            logger.error("FAILED notification with id: {} - {}", notification.getId(), e.getMessage());
         }
     }
 
