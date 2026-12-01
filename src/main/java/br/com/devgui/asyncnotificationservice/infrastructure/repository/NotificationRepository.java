@@ -1,4 +1,4 @@
-package br.com.devgui.asyncnotificationservice.infraestructure.repository;
+package br.com.devgui.asyncnotificationservice.infrastructure.repository;
 
 import br.com.devgui.asyncnotificationservice.domain.model.Notification;
 import org.springframework.data.jpa.repository.JpaRepository;

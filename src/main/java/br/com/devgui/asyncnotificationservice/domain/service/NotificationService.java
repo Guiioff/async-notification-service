@@ -2,7 +2,7 @@ package br.com.devgui.asyncnotificationservice.domain.service;
 
 import br.com.devgui.asyncnotificationservice.domain.model.Notification;
 import br.com.devgui.asyncnotificationservice.domain.model.NotificationStatus;
-import br.com.devgui.asyncnotificationservice.infraestructure.repository.NotificationRepository;
+import br.com.devgui.asyncnotificationservice.infrastructure.repository.NotificationRepository;
 import org.springframework.stereotype.Service;
 
 import java.util.UUID;
