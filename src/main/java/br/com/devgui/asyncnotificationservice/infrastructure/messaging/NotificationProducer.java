@@ -1,6 +1,7 @@
 package br.com.devgui.asyncnotificationservice.infrastructure.messaging;
 
 import br.com.devgui.asyncnotificationservice.infrastructure.config.RabbitMQConfig;
+import org.springframework.amqp.core.MessageProperties;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.stereotype.Component;
 
@@ -13,10 +14,22 @@ public class NotificationProducer {
         this.rabbitTemplate = rabbitTemplate;
     }
 
-    public void sendNotification(NotificationMessage message){
+    public void sendNotification(NotificationMessage payload){
         rabbitTemplate.convertAndSend(
                 RabbitMQConfig.EXCHANGE_NAME,
                 RabbitMQConfig.ROUTING_KEY,
-                message);
+                payload);
+    }
+
+    public void sendToRetry(NotificationMessage payload, int count, long delayMs){
+        rabbitTemplate.convertAndSend(
+                RabbitMQConfig.EXCHANGE_NAME,
+                RabbitMQConfig.RETRY_ROUTING_KEY,
+                payload, message -> {
+                    MessageProperties props = message.getMessageProperties();
+                    props.setHeader("x-retry-count", count);
+                    props.setExpiration(String.valueOf(delayMs));
+                    return message;
+                });
     }
 }
