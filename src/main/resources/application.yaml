@@ -21,3 +21,9 @@ spring:
 
 server:
   port: ${SERVER_PORT}
+
+notification:
+  retry:
+    max-retries: ${MAX_RETRIES:3}
+    base-delay-seconds: ${BASE_DELAY_SECONDS:5}
+

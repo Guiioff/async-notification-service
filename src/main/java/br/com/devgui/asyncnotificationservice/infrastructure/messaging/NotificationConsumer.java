@@ -7,6 +7,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.amqp.rabbit.annotation.RabbitListener;
 import org.springframework.amqp.support.AmqpHeaders;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.messaging.handler.annotation.Header;
 import org.springframework.stereotype.Component;
 
@@ -16,15 +17,21 @@ import java.util.Random;
 @Component
 public class NotificationConsumer {
 
-    private final int MAX_RETRY = 3;
-    private final int BASE_DELAY_SECONDS = 6;
+    private final int maxRetries;
+    private final int baseDelaySeconds;
 
     private static final Logger logger = LoggerFactory.getLogger(NotificationConsumer.class);
 
     private final EmailNotificationHandler emailNotificationHandler;
     private final NotificationProducer notificationProducer;
 
-    public NotificationConsumer(EmailNotificationHandler emailNotificationHandler, NotificationProducer notificationProducer) {
+    public NotificationConsumer(
+            @Value("${notification.retry.max-retries}") int maxRetries,
+            @Value("${notification.retry.base-delay-seconds}") int baseDelaySeconds,
+            EmailNotificationHandler emailNotificationHandler,
+            NotificationProducer notificationProducer) {
+        this.maxRetries = maxRetries;
+        this.baseDelaySeconds = baseDelaySeconds;
         this.emailNotificationHandler = emailNotificationHandler;
         this.notificationProducer = notificationProducer;
     }
@@ -40,10 +47,10 @@ public class NotificationConsumer {
             channel.basicAck(tag, false);
             logger.info("Notification acknowledged | notificationId={}", message.notificationId());
         } catch (Exception e){
-            if (retryCount < MAX_RETRY){
+            if (retryCount < maxRetries){
                 long delayMs = this.calculateDelayMs(retryCount);
                 notificationProducer.sendToRetry(message, retryCount + 1, delayMs);
-                logger.warn("Scheduling notification retry | notificationId={} retry={}/{} delayMs={}", message.notificationId(), retryCount + 1, MAX_RETRY, delayMs);
+                logger.warn("Scheduling notification retry | notificationId={} retry={}/{} delayMs={}", message.notificationId(), retryCount + 1, maxRetries, delayMs);
                 channel.basicAck(tag, false);
             } else {
                 emailNotificationHandler.setNotificationFailed(message);
@@ -57,7 +64,7 @@ public class NotificationConsumer {
         Random random = new Random();
         int jitter = random.nextInt(5, 10);
 
-        int delaySeconds = (int) (BASE_DELAY_SECONDS * Math.pow(2, retryCount) + jitter);
+        int delaySeconds = (int) (baseDelaySeconds * Math.pow(2, retryCount) + jitter);
         return delaySeconds * 1000;
     }
 }
