@@ -29,20 +29,27 @@ public class EmailNotificationHandler {
             this.updateStatus(notification, NotificationStatus.COMPLETED);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            this.updateStatus(notification, NotificationStatus.FAILED);
-            logger.error("Interrupted while processing notification: {}", notification.getId());
+            logger.warn("Notification processing interrupted | notificationId={}", notification.getId());
             throw new RuntimeException("Notification processing interruped", e);
         } catch (Exception e) {
-            this.updateStatus(notification, NotificationStatus.FAILED);
-            logger.error("FAILED notification with id: {} - {}", notification.getId(), e.getMessage());
+            logger.warn("Failed to send notification | notificationId={} | reason={}", notification.getId(), e.getMessage());
             throw e;
         }
     }
 
+    public void setNotificationFailed(NotificationMessage message){
+        Notification notification = notificationRepository.findById(message.notificationId()).orElseThrow(
+                () -> new RuntimeException("Notification with id " + message.notificationId() + " not found"));
+        this.updateStatus(notification, NotificationStatus.FAILED);
+    }
+
     private void updateStatus(Notification notification, NotificationStatus status){
+        if (notification.getStatus().equals(status)){
+            return;
+        }
         notification.setStatus(status);
         notificationRepository.save(notification);
-        logger.info("Notification {} status updated to {}", notification.getId(), status);
+        logger.info("Notification status updated | notificationId={} status={}", notification.getId(), status);
     }
 
     private void simulateEmailSending(Notification notification) throws InterruptedException {
@@ -52,7 +59,7 @@ public class EmailNotificationHandler {
             throw new RuntimeException("Simulated email sending failure");
         }
 
-        logger.info("Email sent to {} (notificationId={})", notification.getRecipient(), notification.getId());
+        logger.info("Email sent successfully | notificationId={} recipient={}", notification.getId(), notification.getRecipient());
     }
 
 }
