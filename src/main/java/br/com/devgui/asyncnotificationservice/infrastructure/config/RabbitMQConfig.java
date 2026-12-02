@@ -19,7 +19,10 @@ public class RabbitMQConfig {
 
     public static final String DEAD_LETTER_EXCHANGE_NAME = "notification_dl_exchange";
     public static final String DEAD_LETTER_QUEUE_NAME = "notification_dl_queue";
-    public static final String DEAD_LETTER_ROUTING_KEY = "notification_dl_key";
+    public static final String DEAD_LETTER_ROUTING_KEY = "notification_dl";
+
+    public static final String RETRY_QUEUE_NAME = "notification_retry_queue";
+    public static final String RETRY_ROUTING_KEY = "notification_retry";
 
     @Bean
     public DirectExchange exchange() {
@@ -44,12 +47,26 @@ public class RabbitMQConfig {
     }
 
     @Bean
+    public Queue retryQueue(){
+        return QueueBuilder.durable(RETRY_QUEUE_NAME)
+                .deadLetterExchange(EXCHANGE_NAME)
+                .deadLetterRoutingKey(ROUTING_KEY)
+                .build();
+    }
+
+    @Bean
     public Binding binding() {
         return BindingBuilder.bind(queue()).to(exchange()).with(ROUTING_KEY);
     }
 
-    @Bean Binding dlBinding(){
+    @Bean
+    public Binding dlBinding(){
         return BindingBuilder.bind(dlQueue()).to(dlExchange()).with(DEAD_LETTER_ROUTING_KEY);
+    }
+
+    @Bean
+    public Binding retryBinding(){
+        return BindingBuilder.bind(retryQueue()).to(exchange()).with(RETRY_ROUTING_KEY);
     }
 
     @Bean
