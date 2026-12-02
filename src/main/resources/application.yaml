@@ -15,15 +15,4 @@ spring:
     port: ${RABBITMQ_AMQP_PORT:5672}
     username: ${RABBITMQ_USER}
     password: ${RABBITMQ_PASSWORD}
-    listener:
-      simple:
-        acknowledge-mode: manual
-
-server:
-  port: ${SERVER_PORT}
-
-notification:
-  retry:
-    max-retries: ${MAX_RETRIES:3}
-    base-delay-seconds: ${BASE_DELAY_SECONDS:5}
 

@@ -1,0 +1,17 @@
+spring:
+  application:
+    name: async-notification-service-worker
+  main:
+    web-application-type: none
+  rabbitmq:
+    listener:
+      simple:
+        acknowledge-mode: manual
+        prefetch: 1
+        concurrency: 1
+        max-concurrency: 1
+
+notification:
+  retry:
+    max-retries: ${MAX_RETRIES:3}
+    base-delay-seconds: ${BASE_DELAY_SECONDS:5}

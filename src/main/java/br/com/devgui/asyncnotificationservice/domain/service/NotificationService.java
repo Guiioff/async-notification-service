@@ -5,11 +5,13 @@ import br.com.devgui.asyncnotificationservice.domain.model.NotificationStatus;
 import br.com.devgui.asyncnotificationservice.infrastructure.messaging.NotificationMessage;
 import br.com.devgui.asyncnotificationservice.infrastructure.messaging.NotificationProducer;
 import br.com.devgui.asyncnotificationservice.infrastructure.repository.NotificationRepository;
+import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Service;
 
 import java.util.UUID;
 
 @Service
+@Profile("api")
 public class NotificationService {
 
     private final NotificationRepository notificationRepository;

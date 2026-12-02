@@ -4,9 +4,11 @@ import br.com.devgui.asyncnotificationservice.api.dto.CreateNotificationRequest;
 import br.com.devgui.asyncnotificationservice.api.dto.NotificationCompletedResponse;
 import br.com.devgui.asyncnotificationservice.api.dto.NotificationResponse;
 import br.com.devgui.asyncnotificationservice.domain.model.Notification;
+import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
 
 @Component
+@Profile("api")
 public class NotificationMapper {
 
     public Notification toEntity(CreateNotificationRequest request){

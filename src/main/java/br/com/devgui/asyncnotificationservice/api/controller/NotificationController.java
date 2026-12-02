@@ -7,6 +7,7 @@ import br.com.devgui.asyncnotificationservice.api.mapper.NotificationMapper;
 import br.com.devgui.asyncnotificationservice.domain.model.Notification;
 import br.com.devgui.asyncnotificationservice.domain.service.NotificationService;
 import jakarta.validation.Valid;
+import org.springframework.context.annotation.Profile;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -14,6 +15,7 @@ import java.util.UUID;
 
 @RestController
 @RequestMapping("/v1/api/notifications")
+@Profile("api")
 public class NotificationController {
 
     private final NotificationService notificationService;
