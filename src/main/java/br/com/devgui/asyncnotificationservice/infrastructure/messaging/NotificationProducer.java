@@ -7,9 +7,6 @@ import org.springframework.stereotype.Component;
 @Component
 public class NotificationProducer {
 
-    private final String EXCHANGE_NAME = RabbitMQConfig.EXCHANGE_NAME;
-    private final String ROUTING_KEY = RabbitMQConfig.ROUTING_KEY;
-
     private final RabbitTemplate rabbitTemplate;
 
     public NotificationProducer(RabbitTemplate rabbitTemplate) {
@@ -17,6 +14,9 @@ public class NotificationProducer {
     }
 
     public void sendNotification(NotificationMessage message){
-        rabbitTemplate.convertAndSend(EXCHANGE_NAME, ROUTING_KEY, message);
+        rabbitTemplate.convertAndSend(
+                RabbitMQConfig.EXCHANGE_NAME,
+                RabbitMQConfig.ROUTING_KEY,
+                message);
     }
 }
