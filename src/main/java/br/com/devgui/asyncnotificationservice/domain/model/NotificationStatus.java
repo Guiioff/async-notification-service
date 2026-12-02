@@ -4,5 +4,6 @@ public enum NotificationStatus {
     PENDING,
     PROCESSING,
     COMPLETED,
-    FAILED
+    FAILED,
+    RETRYING
 }

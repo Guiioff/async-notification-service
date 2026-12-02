@@ -49,6 +49,7 @@ public class NotificationConsumer {
         } catch (Exception e){
             if (retryCount < maxRetries){
                 long delayMs = this.calculateDelayMs(retryCount);
+                emailNotificationHandler.setNotificationRetrying(message);
                 notificationProducer.sendToRetry(message, retryCount + 1, delayMs);
                 logger.warn("Scheduling notification retry | notificationId={} retry={}/{} delayMs={}", message.notificationId(), retryCount + 1, maxRetries, delayMs);
                 channel.basicAck(tag, false);

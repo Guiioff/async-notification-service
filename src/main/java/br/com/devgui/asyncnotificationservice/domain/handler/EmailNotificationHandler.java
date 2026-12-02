@@ -8,6 +8,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
+import java.util.UUID;
+
 @Component
 public class EmailNotificationHandler {
 
@@ -20,8 +22,7 @@ public class EmailNotificationHandler {
     }
 
     public void sendEmailNotification(NotificationMessage message) {
-        Notification notification = notificationRepository.findById(message.notificationId()).orElseThrow(
-                () -> new RuntimeException("Notification with id " + message.notificationId() + " not found"));
+        Notification notification = this.getNotificationById(message.notificationId());
         this.updateStatus(notification, NotificationStatus.PROCESSING);
 
         try {
@@ -38,9 +39,13 @@ public class EmailNotificationHandler {
     }
 
     public void setNotificationFailed(NotificationMessage message){
-        Notification notification = notificationRepository.findById(message.notificationId()).orElseThrow(
-                () -> new RuntimeException("Notification with id " + message.notificationId() + " not found"));
+        Notification notification = this.getNotificationById(message.notificationId());
         this.updateStatus(notification, NotificationStatus.FAILED);
+    }
+
+    public void setNotificationRetrying(NotificationMessage message){
+        Notification notification = this.getNotificationById(message.notificationId());
+        this.updateStatus(notification, NotificationStatus.RETRYING);
     }
 
     private void updateStatus(Notification notification, NotificationStatus status){
@@ -62,4 +67,8 @@ public class EmailNotificationHandler {
         logger.info("Email sent successfully | notificationId={} recipient={}", notification.getId(), notification.getRecipient());
     }
 
+    private Notification getNotificationById(UUID id){
+        return notificationRepository.findById(id).orElseThrow(
+                () -> new RuntimeException("Notification with id " + id + " not found"));
+    }
 }
