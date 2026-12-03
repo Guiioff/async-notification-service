@@ -36,7 +36,7 @@ public class OutboxRelay {
     @Transactional
     public void extractAndPublish(){
         List<OutboxEvent> outboxEventList = outboxRepository.findPendingEventsForUpdate(
-                OutboxStatus.PENDING, SEARCH_LIMIT);
+                OutboxStatus.PENDING.name(), SEARCH_LIMIT);
 
         for (OutboxEvent outbox : outboxEventList){
             try {

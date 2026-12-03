@@ -9,8 +9,8 @@ import java.util.UUID;
 
 public interface OutboxRepository extends JpaRepository<OutboxEvent, UUID> {
 
-    @Query("SELECT o FROM OutboxEvent o WHERE o.status = :status " +
-            "ORDER BY o.createdAt ASC LIMIT :limit")
-    List<OutboxEvent> findPendingEventsForUpdate(@Param("status") OutboxStatus status,
+    @Query(value = "SELECT o.* FROM outbox_events o WHERE o.status = :status " +
+            "ORDER BY o.created_at ASC LIMIT :limit FOR UPDATE SKIP LOCKED", nativeQuery = true)
+    List<OutboxEvent> findPendingEventsForUpdate(@Param("status") String status,
                                          @Param("limit") Integer limit);
 }
