@@ -2,6 +2,7 @@ package br.com.devgui.asyncnotificationservice.infrastructure.outbox;
 
 import br.com.devgui.asyncnotificationservice.infrastructure.messaging.NotificationMessage;
 import br.com.devgui.asyncnotificationservice.infrastructure.messaging.NotificationProducer;
+import br.com.devgui.asyncnotificationservice.infrastructure.repository.OutboxRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;

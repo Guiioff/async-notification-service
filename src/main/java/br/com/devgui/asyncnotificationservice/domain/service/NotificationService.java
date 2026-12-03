@@ -4,7 +4,7 @@ import br.com.devgui.asyncnotificationservice.domain.model.Notification;
 import br.com.devgui.asyncnotificationservice.domain.model.NotificationStatus;
 import br.com.devgui.asyncnotificationservice.infrastructure.messaging.NotificationMessage;
 import br.com.devgui.asyncnotificationservice.infrastructure.outbox.OutboxEvent;
-import br.com.devgui.asyncnotificationservice.infrastructure.outbox.OutboxRepository;
+import br.com.devgui.asyncnotificationservice.infrastructure.repository.OutboxRepository;
 import br.com.devgui.asyncnotificationservice.infrastructure.outbox.OutboxStatus;
 import br.com.devgui.asyncnotificationservice.infrastructure.repository.NotificationRepository;
 import org.springframework.context.annotation.Profile;

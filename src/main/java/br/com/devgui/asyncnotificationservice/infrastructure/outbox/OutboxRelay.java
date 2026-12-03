@@ -2,6 +2,7 @@ package br.com.devgui.asyncnotificationservice.infrastructure.outbox;
 
 import br.com.devgui.asyncnotificationservice.infrastructure.messaging.NotificationMessage;
 import br.com.devgui.asyncnotificationservice.infrastructure.messaging.NotificationProducer;
+import br.com.devgui.asyncnotificationservice.infrastructure.repository.OutboxRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
