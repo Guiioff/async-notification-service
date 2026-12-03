@@ -3,7 +3,9 @@ package br.com.devgui.asyncnotificationservice.domain.service;
 import br.com.devgui.asyncnotificationservice.domain.model.Notification;
 import br.com.devgui.asyncnotificationservice.domain.model.NotificationStatus;
 import br.com.devgui.asyncnotificationservice.infrastructure.messaging.NotificationMessage;
-import br.com.devgui.asyncnotificationservice.infrastructure.messaging.NotificationProducer;
+import br.com.devgui.asyncnotificationservice.infrastructure.outbox.OutboxEvent;
+import br.com.devgui.asyncnotificationservice.infrastructure.outbox.OutboxRepository;
+import br.com.devgui.asyncnotificationservice.infrastructure.outbox.OutboxStatus;
 import br.com.devgui.asyncnotificationservice.infrastructure.repository.NotificationRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -12,11 +14,13 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
+import tools.jackson.databind.ObjectMapper;
 
 import java.util.Optional;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
@@ -29,21 +33,26 @@ class NotificationServiceTest {
     private NotificationRepository notificationRepository;
 
     @Mock
-    private NotificationProducer notificationProducer;
+    private OutboxRepository outboxRepository;
+
+    @Mock
+    private ObjectMapper objectMapper;
 
     @InjectMocks
     private NotificationService notificationService;
 
     @Test
-    void sendShouldSaveNotificationAsPendingAndPublishMessage() {
+    void sendShouldSaveNotificationAsPendingAndCreateOutboxEvent() {
         UUID generatedId = UUID.randomUUID();
         Notification notification = new Notification("user@email.com", "Bem-vindo!", "Sua conta foi criada.");
+        String expectedPayload = "{\"notificationId\":\"" + generatedId + "\"}";
 
         when(notificationRepository.save(any(Notification.class))).thenAnswer(invocation -> {
             Notification saved = invocation.getArgument(0);
             ReflectionTestUtils.setField(saved, "id", generatedId);
             return saved;
         });
+        when(objectMapper.writeValueAsString(new NotificationMessage(generatedId))).thenReturn(expectedPayload);
 
         Notification result = notificationService.send(notification);
 
@@ -52,9 +61,15 @@ class NotificationServiceTest {
 
         verify(notificationRepository).save(notification);
 
-        ArgumentCaptor<NotificationMessage> messageCaptor = ArgumentCaptor.forClass(NotificationMessage.class);
-        verify(notificationProducer).sendNotification(messageCaptor.capture());
-        assertEquals(generatedId, messageCaptor.getValue().notificationId());
+        ArgumentCaptor<OutboxEvent> outboxCaptor = ArgumentCaptor.forClass(OutboxEvent.class);
+        verify(outboxRepository).save(outboxCaptor.capture());
+
+        OutboxEvent savedOutbox = outboxCaptor.getValue();
+        assertEquals("NOTIFICATION", savedOutbox.getAggregateType());
+        assertEquals(generatedId, savedOutbox.getAggregateId());
+        assertEquals(expectedPayload, savedOutbox.getPayload());
+        assertEquals(OutboxStatus.PENDING, savedOutbox.getStatus());
+        assertNull(savedOutbox.getSentAt());
     }
 
     @Test
