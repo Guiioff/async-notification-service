@@ -15,6 +15,7 @@ A API desacopla a recepção da solicitação do envio efetivo da notificação,
 - **Retry com Exponential Backoff + Jitter**
 - **Dead Letter Queue (DLQ)**
 - **Padrão Transactional Outbox**
+- **Idempotência (API com `Idempotency-Key` + Consumer atômico)**
 - **Escalabilidade horizontal**
 
 ---
@@ -33,7 +34,7 @@ sequenceDiagram
     participant RMQ as RabbitMQ
     participant Worker
 
-    Client->>API: POST /v1/api/notifications
+    Client->>API: POST /v1/api/notifications (Idempotency-Key)
     API->>DB: Save notification (PENDING) + outbox_event (same tx)
     API-->>Client: 202 Accepted
 
@@ -42,7 +43,7 @@ sequenceDiagram
     Relay->>DB: Mark outbox_event as SENT
 
     RMQ->>Worker: Deliver message
-    Worker->>DB: Update (PROCESSING)
+    Worker->>DB: Claim PROCESSING (idempotent)
     Worker->>Worker: Send email
 
     alt Success
@@ -131,13 +132,22 @@ flowchart TD
 - **Retry com Exponential Backoff + Jitter via TTL e DLX:** falhas recuperáveis são publicadas na `notification_retry_queue` (sem consumer) com header `x-retry-count` incrementado e `expiration` definida pelo algoritmo de exponential backoff + jitter (`baseDelay * 2^retryCount + jitter`). Ao expirar o TTL, o próprio RabbitMQ devolve a mensagem à `notification_queue` sem bloquear threads do worker.
 - **Separação de processos (`api`, `relay` e `worker`) e `prefetch = 1`:** API, Outbox Relay e Workers rodam em processos independentes a partir da mesma codebase via Spring Profiles (`web-application-type: none` no `relay` e no `worker`). Com `prefetch = 1`, múltiplas instâncias de workers distribuem a carga de forma justa, e a queda de um worker durante o processamento faz o RabbitMQ reentregar automaticamente a mensagem *Unacked* para outro worker ativo.
 - **Padrão Transactional Outbox:** a API persiste a `Notification` e o `OutboxEvent` na mesma transação local do PostgreSQL, eliminando o problema de *dual write*. O `OutboxRelay` consulta eventos `PENDING` em lotes usando `FOR UPDATE SKIP LOCKED` (permitindo múltiplas instâncias sem duplicar leitura), publica no RabbitMQ e marca como `SENT`, garantindo resiliência mesmo quando o broker está temporariamente indisponível.
+- **Idempotência em duas camadas (API + Consumer):**
+  - **API:** exige o header `Idempotency-Key` persistido com constraint `UNIQUE` na tabela `notifications` dentro da mesma transação ACID do Outbox (evitando duplicações em retries HTTP). Requisições repetidas retornam a notificação original sem gerar novo evento.
+  - **Consumer:** executa um `UPDATE` atômico no PostgreSQL (`status` só muda para `PROCESSING` se estiver em `PENDING` ou `RETRYING`).
 
 ---
 
 ## Endpoints & Estados
 
 ### `POST /v1/api/notifications`
-Aceita uma nova solicitação de notificação e retorna `202 Accepted`.
+Aceita uma nova solicitação de notificação e retorna `202 Accepted`. Exige o header **`Idempotency-Key`** (não vazio) para garantir idempotência em retries HTTP.
+
+**Headers:**
+```http
+Idempotency-Key: 550e8400-e29b-41d4-a716-446655440000
+Content-Type: application/json
+```
 
 **Request:**
 ```json
@@ -236,5 +246,5 @@ SPRING_PROFILES_ACTIVE=worker ./mvnw spring-boot:run
 
 ## Próximos Passos
 - [x] Implementar **Transactional Outbox** para resolver o *dual write* entre PostgreSQL e RabbitMQ
-- [ ] Implementar **Idempotência no Consumer** para proteger contra entregas duplicadas (*at-least-once*)
+- [x] Implementar **Idempotência** na API (`Idempotency-Key`) e no Consumer (proteção contra entregas duplicadas)
 
