@@ -12,6 +12,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.ObjectMapper;
 
+import java.util.Optional;
 import java.util.UUID;
 
 @Service
@@ -29,7 +30,13 @@ public class NotificationService {
     }
 
     @Transactional
-    public Notification send(Notification notification) {
+    public Notification send(Notification notification, String idempotencyKey) {
+        Optional<Notification> optionalNotification = notificationRepository.findByIdempotencyKey(idempotencyKey);
+        if (optionalNotification.isPresent()){
+            return optionalNotification.get();
+        }
+
+        notification.setIdempotencyKey(idempotencyKey);
         notification.setStatus(NotificationStatus.PENDING);
         Notification savedNotification = notificationRepository.save(notification);
 

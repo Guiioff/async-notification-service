@@ -4,9 +4,9 @@ import br.com.devgui.asyncnotificationservice.domain.model.Notification;
 import br.com.devgui.asyncnotificationservice.domain.model.NotificationStatus;
 import br.com.devgui.asyncnotificationservice.infrastructure.messaging.NotificationMessage;
 import br.com.devgui.asyncnotificationservice.infrastructure.outbox.OutboxEvent;
-import br.com.devgui.asyncnotificationservice.infrastructure.repository.OutboxRepository;
 import br.com.devgui.asyncnotificationservice.infrastructure.outbox.OutboxStatus;
 import br.com.devgui.asyncnotificationservice.infrastructure.repository.NotificationRepository;
+import br.com.devgui.asyncnotificationservice.infrastructure.repository.OutboxRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -23,6 +23,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -44,9 +45,11 @@ class NotificationServiceTest {
     @Test
     void sendShouldSaveNotificationAsPendingAndCreateOutboxEvent() {
         UUID generatedId = UUID.randomUUID();
+        String idempotencyKey = "req-123";
         Notification notification = new Notification("user@email.com", "Bem-vindo!", "Sua conta foi criada.");
         String expectedPayload = "{\"notificationId\":\"" + generatedId + "\"}";
 
+        when(notificationRepository.findByIdempotencyKey(idempotencyKey)).thenReturn(Optional.empty());
         when(notificationRepository.save(any(Notification.class))).thenAnswer(invocation -> {
             Notification saved = invocation.getArgument(0);
             ReflectionTestUtils.setField(saved, "id", generatedId);
@@ -54,10 +57,11 @@ class NotificationServiceTest {
         });
         when(objectMapper.writeValueAsString(new NotificationMessage(generatedId))).thenReturn(expectedPayload);
 
-        Notification result = notificationService.send(notification);
+        Notification result = notificationService.send(notification, idempotencyKey);
 
         assertEquals(generatedId, result.getId());
         assertEquals(NotificationStatus.PENDING, result.getStatus());
+        assertEquals(idempotencyKey, result.getIdempotencyKey());
 
         verify(notificationRepository).save(notification);
 
@@ -70,6 +74,26 @@ class NotificationServiceTest {
         assertEquals(expectedPayload, savedOutbox.getPayload());
         assertEquals(OutboxStatus.PENDING, savedOutbox.getStatus());
         assertNull(savedOutbox.getSentAt());
+    }
+
+    @Test
+    void sendShouldReturnExistingNotificationWhenIdempotencyKeyAlreadyExists() {
+        UUID existingId = UUID.randomUUID();
+        String idempotencyKey = "req-duplicate";
+        Notification existing = new Notification("user@email.com", "Bem-vindo!", "Sua conta foi criada.", NotificationStatus.PENDING);
+        existing.setIdempotencyKey(idempotencyKey);
+        ReflectionTestUtils.setField(existing, "id", existingId);
+
+        Notification incoming = new Notification("user@email.com", "Bem-vindo!", "Sua conta foi criada.");
+
+        when(notificationRepository.findByIdempotencyKey(idempotencyKey)).thenReturn(Optional.of(existing));
+
+        Notification result = notificationService.send(incoming, idempotencyKey);
+
+        assertEquals(existingId, result.getId());
+        assertEquals(idempotencyKey, result.getIdempotencyKey());
+        verify(notificationRepository, never()).save(any());
+        verify(outboxRepository, never()).save(any());
     }
 
     @Test
