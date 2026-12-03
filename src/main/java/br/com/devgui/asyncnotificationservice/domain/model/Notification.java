@@ -38,6 +38,9 @@ public class Notification {
     @Column(name = "status", nullable = false)
     private NotificationStatus status;
 
+    @Column(name = "idempotency_key", nullable = false, unique = true)
+    private String idempotencyKey;
+
     @CreatedDate
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
@@ -65,6 +68,10 @@ public class Notification {
         this.status = status;
     }
 
+    public void setIdempotencyKey(String idempotencyKey) {
+        this.idempotencyKey = idempotencyKey;
+    }
+
     public UUID getId() {
         return id;
     }
@@ -83,6 +90,10 @@ public class Notification {
 
     public NotificationStatus getStatus() {
         return status;
+    }
+
+    public String getIdempotencyKey() {
+        return idempotencyKey;
     }
 
     public Instant getCreatedAt() {

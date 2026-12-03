@@ -32,25 +32,40 @@ class EmailNotificationHandlerTest {
     private EmailNotificationHandler emailNotificationHandler;
 
     @Test
-    void sendEmailNotificationShouldUpdateStatusToProcessingAndCompleted() {
+    void sendEmailNotificationShouldProcessAndMarkAsCompletedWhenEligible() {
         UUID id = UUID.randomUUID();
-        Notification notification = new Notification("user@email.com", "Bem-vindo!", "Conta criada", NotificationStatus.PENDING);
+        Notification notification = new Notification("user@email.com", "Bem-vindo!", "Conta criada", NotificationStatus.PROCESSING);
         ReflectionTestUtils.setField(notification, "id", id);
 
+        when(notificationRepository.markAsProcessingIfEligible(id)).thenReturn(1);
         when(notificationRepository.findById(id)).thenReturn(Optional.of(notification));
 
         emailNotificationHandler.sendEmailNotification(new NotificationMessage(id));
 
         assertEquals(NotificationStatus.COMPLETED, notification.getStatus());
-        verify(notificationRepository, times(2)).save(notification);
+        verify(notificationRepository).markAsProcessingIfEligible(id);
+        verify(notificationRepository, times(1)).save(notification);
+    }
+
+    @Test
+    void sendEmailNotificationShouldSkipWhenDuplicateOrAlreadyProcessed() {
+        UUID id = UUID.randomUUID();
+        when(notificationRepository.markAsProcessingIfEligible(id)).thenReturn(0);
+
+        emailNotificationHandler.sendEmailNotification(new NotificationMessage(id));
+
+        verify(notificationRepository).markAsProcessingIfEligible(id);
+        verify(notificationRepository, never()).findById(any());
+        verify(notificationRepository, never()).save(any());
     }
 
     @Test
     void sendEmailNotificationShouldThrowExceptionWhenMessageTriggersFailure() {
         UUID id = UUID.randomUUID();
-        Notification notification = new Notification("user@email.com", "Teste", "Deve falhar agora", NotificationStatus.PENDING);
+        Notification notification = new Notification("user@email.com", "Teste", "Deve falhar agora", NotificationStatus.PROCESSING);
         ReflectionTestUtils.setField(notification, "id", id);
 
+        when(notificationRepository.markAsProcessingIfEligible(id)).thenReturn(1);
         when(notificationRepository.findById(id)).thenReturn(Optional.of(notification));
 
         RuntimeException exception = assertThrows(
@@ -60,12 +75,13 @@ class EmailNotificationHandlerTest {
 
         assertEquals("Simulated email sending failure", exception.getMessage());
         assertEquals(NotificationStatus.PROCESSING, notification.getStatus());
-        verify(notificationRepository, times(1)).save(notification);
+        verify(notificationRepository, never()).save(any());
     }
 
     @Test
     void sendEmailNotificationShouldThrowExceptionWhenNotificationNotFound() {
         UUID id = UUID.randomUUID();
+        when(notificationRepository.markAsProcessingIfEligible(id)).thenReturn(1);
         when(notificationRepository.findById(id)).thenReturn(Optional.empty());
 
         RuntimeException exception = assertThrows(

@@ -1,0 +1,9 @@
+spring:
+  application:
+    name: async-notification-service-relay
+  main:
+    web-application-type: none
+
+relay:
+  search-limit: ${SEARCH_LIMIT:10}
+  fixed-delay-ms: ${FIX_DELAY_RELAY_MS:5000}

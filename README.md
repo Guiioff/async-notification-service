@@ -11,10 +11,12 @@
 Serviço backend em **Java 21 + Spring Boot** para processamento assíncrono de notificações utilizando **RabbitMQ** e **PostgreSQL**.
 
 A API desacopla a recepção da solicitação do envio efetivo da notificação, delegando o processamento para <u>workers independentes</u> com:
-- ACK manual
-- Retry com Exponential Backoff + Jitter 
-- Dead Letter Queue (DLQ)
-- Escalabilidade horizontal
+- **ACK manual**
+- **Retry com Exponential Backoff + Jitter**
+- **Dead Letter Queue (DLQ)**
+- **Padrão Transactional Outbox**
+- **Idempotência (API com `Idempotency-Key` + Consumer atômico)**
+- **Escalabilidade horizontal**
 
 ---
 
@@ -28,16 +30,20 @@ sequenceDiagram
     actor Client
     participant API
     participant DB as PostgreSQL
+    participant Relay as Outbox Relay
     participant RMQ as RabbitMQ
     participant Worker
 
-    Client->>API: POST /v1/api/notifications
-    API->>DB: Save (PENDING)
-    API->>RMQ: Publish notification event
+    Client->>API: POST /v1/api/notifications (Idempotency-Key)
+    API->>DB: Save notification (PENDING) + outbox_event (same tx)
     API-->>Client: 202 Accepted
 
+    Relay->>DB: Poll PENDING events (SKIP LOCKED)
+    Relay->>RMQ: Publish notification event
+    Relay->>DB: Mark outbox_event as SENT
+
     RMQ->>Worker: Deliver message
-    Worker->>DB: Update (PROCESSING)
+    Worker->>DB: Claim PROCESSING (idempotent)
     Worker->>Worker: Send email
 
     alt Success
@@ -60,7 +66,7 @@ sequenceDiagram
 
 ```mermaid
 flowchart TD
-    Start(["Producer publishes message\nrouting key: notification_send"])
+    Start(["OutboxRelay publishes message\nrouting key: notification_send"])
 
     Exchange{"notification_exchange\n(DirectExchange)"}
     Queue[("notification_queue")]
@@ -124,15 +130,24 @@ flowchart TD
 - **Thin Message (`NotificationMessage`):** a fila transporta apenas o `notificationId` encapsulado em um contrato dedicado (separado dos DTOs HTTP), mantendo mensagens leves, evitando dados sensíveis retidos no broker/DLQ e preservando compatibilidade para evoluções futuras do contrato.
 - **ACK Manual + `basicNack(requeue = false)`:** a mensagem só é confirmada após o processamento concluir. Quando o limite de tentativas é atingido, `requeue = false` impede loops infinitos e aciona a Dead Letter Exchange para colocar a mensagem na DLQ.
 - **Retry com Exponential Backoff + Jitter via TTL e DLX:** falhas recuperáveis são publicadas na `notification_retry_queue` (sem consumer) com header `x-retry-count` incrementado e `expiration` definida pelo algoritmo de exponential backoff + jitter (`baseDelay * 2^retryCount + jitter`). Ao expirar o TTL, o próprio RabbitMQ devolve a mensagem à `notification_queue` sem bloquear threads do worker.
-- **Separação de processos (`api` vs `worker`) e `prefetch = 1`:** API e Workers rodam em processos independentes a partir da mesma codebase via Spring Profiles (`web-application-type: none` no worker). Com `prefetch = 1`, múltiplas instâncias de workers distribuem a carga de forma justa (*fair dispatch*), e a queda de um worker durante o processamento faz o RabbitMQ reentregar automaticamente a mensagem *Unacked* para outro worker ativo.
-- **Trade-off conhecido (v2):** a persistência no PostgreSQL e a publicação no RabbitMQ não compartilham uma transação única, podendo em alguns casos salvar no banco e não enviar para o RabbitMQ, ou vice-versa.
+- **Separação de processos (`api`, `relay` e `worker`) e `prefetch = 1`:** API, Outbox Relay e Workers rodam em processos independentes a partir da mesma codebase via Spring Profiles (`web-application-type: none` no `relay` e no `worker`). Com `prefetch = 1`, múltiplas instâncias de workers distribuem a carga de forma justa, e a queda de um worker durante o processamento faz o RabbitMQ reentregar automaticamente a mensagem *Unacked* para outro worker ativo.
+- **Padrão Transactional Outbox:** a API persiste a `Notification` e o `OutboxEvent` na mesma transação local do PostgreSQL, eliminando o problema de *dual write*. O `OutboxRelay` consulta eventos `PENDING` em lotes usando `FOR UPDATE SKIP LOCKED` (permitindo múltiplas instâncias sem duplicar leitura), publica no RabbitMQ e marca como `SENT`, garantindo resiliência mesmo quando o broker está temporariamente indisponível.
+- **Idempotência em duas camadas (API + Consumer):**
+  - **API:** exige o header `Idempotency-Key` persistido com constraint `UNIQUE` na tabela `notifications` dentro da mesma transação ACID do Outbox (evitando duplicações em retries HTTP). Requisições repetidas retornam a notificação original sem gerar novo evento.
+  - **Consumer:** executa um `UPDATE` atômico no PostgreSQL (`status` só muda para `PROCESSING` se estiver em `PENDING` ou `RETRYING`).
 
 ---
 
 ## Endpoints & Estados
 
 ### `POST /v1/api/notifications`
-Aceita uma nova solicitação de notificação e retorna `202 Accepted`.
+Aceita uma nova solicitação de notificação e retorna `202 Accepted`. Exige o header **`Idempotency-Key`** (não vazio) para garantir idempotência em retries HTTP.
+
+**Headers:**
+```http
+Idempotency-Key: 550e8400-e29b-41d4-a716-446655440000
+Content-Type: application/json
+```
 
 **Request:**
 ```json
@@ -198,27 +213,38 @@ RABBITMQ_HOST=localhost
 RABBITMQ_AMQP_PORT=5672
 RABBITMQ_USER=guest
 RABBITMQ_PASSWORD=guest
+
 MAX_RETRIES=3
 BASE_DELAY_SECONDS=5
+
+SEARCH_LIMIT=10
+FIX_DELAY_RELAY_MS=5000
 ```
 
-### 3. Executar API e Workers em processos separados
+### 3. Executar API, Outbox Relay e Workers em processos separados
 
 **Terminal 1 — API (`profile: api`):**
 ```bash
 SPRING_PROFILES_ACTIVE=api ./mvnw spring-boot:run
 ```
 
-**Terminal 2 (e 3, 4...) — Workers (`profile: worker`):**
+**Terminal 2 — Outbox Relay (`profile: relay`):**
+```bash
+SPRING_PROFILES_ACTIVE=relay ./mvnw spring-boot:run
+```
+
+**Terminal 3 (e 4, 5...) — Workers (`profile: worker`):**
 ```bash
 SPRING_PROFILES_ACTIVE=worker ./mvnw spring-boot:run
 ```
-> Como o perfil `worker` roda com `web-application-type: none`, é possível subir várias instâncias simultâneas sem conflito de porta e acompanhar o balanceamento (`prefetch = 1`) na UI do RabbitMQ ou nos logs dos processos.
+> Como os perfis `relay` e `worker` rodam com `web-application-type: none`, é possível subir várias instâncias simultâneas sem conflito de porta e acompanhar o balanceamento (`prefetch = 1`) na UI do RabbitMQ ou nos logs dos processos.
 
 ### 4. Executar os testes unitários
 ```bash
-./mvnw test -Dtest=NotificationServiceTest,EmailNotificationHandlerTest,NotificationConsumerTest
+./mvnw test -Dtest=NotificationServiceTest,EmailNotificationHandlerTest,NotificationConsumerTest,OutboxRelayTest
 ```
 
 ## Próximos Passos
-- [ ] Implementar transação única para persistência no PostgreSQL e envio para a fila no RabbitMQ (*dual write*)
+- [x] Implementar **Transactional Outbox** para resolver o *dual write* entre PostgreSQL e RabbitMQ
+- [x] Implementar **Idempotência** na API (`Idempotency-Key`) e no Consumer (proteção contra entregas duplicadas)
+

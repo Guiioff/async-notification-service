@@ -24,8 +24,13 @@ public class EmailNotificationHandler {
     }
 
     public void sendEmailNotification(NotificationMessage message) {
+        if (notificationRepository.markAsProcessingIfEligible(message.notificationId()) == 0){
+            logger.warn("Notification skipped (not eligible or already processed) | notificationId={}", message.notificationId());
+            return;
+        }
+
+        logger.info("Notification status updated | notificationId={} status={}", message.notificationId(), NotificationStatus.PROCESSING);
         Notification notification = this.getNotificationById(message.notificationId());
-        this.updateStatus(notification, NotificationStatus.PROCESSING);
 
         try {
             this.simulateEmailSending(notification);
